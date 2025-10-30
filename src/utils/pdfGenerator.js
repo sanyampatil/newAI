@@ -1,5 +1,5 @@
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable'; // ✅ correct import
 
 export const generateInvoicePDF = (invoiceData) => {
   const doc = new jsPDF();
@@ -50,10 +50,11 @@ export const generateInvoicePDF = (invoiceData) => {
   doc.setFont(undefined, 'bold');
   doc.text('Payment Terms:', pageWidth - 80, yPosition);
   doc.setFont(undefined, 'normal');
-  doc.text(invoiceData.paymentTerms, pageWidth - margin, yPosition, { align: 'right' });
+  doc.text(invoiceData.paymentTerms || 'N/A', pageWidth - margin, yPosition, { align: 'right' });
 
   yPosition = invoiceDetailsY;
 
+  // FROM Section
   doc.setFontSize(12);
   doc.setFont(undefined, 'bold');
   doc.text('From:', margin, yPosition);
@@ -85,6 +86,7 @@ export const generateInvoicePDF = (invoiceData) => {
 
   yPosition += 10;
 
+  // BILL TO Section
   doc.setFontSize(12);
   doc.setFont(undefined, 'bold');
   doc.text('Bill To:', margin, yPosition);
@@ -116,14 +118,15 @@ export const generateInvoicePDF = (invoiceData) => {
 
   yPosition += 10;
 
-  const tableData = invoiceData.items.map(item => [
-    item.description,
-    item.quantity.toString(),
+  // ✅ Correct autoTable usage
+  const tableData = (invoiceData.items || []).map(item => [
+    item.description || '',
+    item.quantity?.toString() || '0',
     formatCurrency(item.unitPrice, invoiceData.currency),
     formatCurrency(item.quantity * item.unitPrice, invoiceData.currency)
   ]);
 
-  doc.autoTable({
+  autoTable(doc, {
     startY: yPosition,
     head: [['Description', 'Quantity', 'Unit Price', 'Amount']],
     body: tableData,
@@ -147,9 +150,9 @@ export const generateInvoicePDF = (invoiceData) => {
 
   yPosition = doc.lastAutoTable.finalY + 10;
 
+  // Totals
   const totalsX = pageWidth - 70;
   doc.setFontSize(10);
-
   doc.setFont(undefined, 'normal');
   doc.text('Subtotal:', totalsX, yPosition);
   doc.text(formatCurrency(invoiceData.subtotal, invoiceData.currency), pageWidth - margin, yPosition, { align: 'right' });
@@ -160,6 +163,7 @@ export const generateInvoicePDF = (invoiceData) => {
   doc.text('Total:', totalsX, yPosition);
   doc.text(formatCurrency(invoiceData.total, invoiceData.currency), pageWidth - margin, yPosition, { align: 'right' });
 
+  // Notes
   if (invoiceData.notes) {
     yPosition += 15;
     doc.setFontSize(10);
@@ -171,23 +175,20 @@ export const generateInvoicePDF = (invoiceData) => {
     doc.text(notesLines, margin, yPosition);
   }
 
+  // Footer
   yPosition = pageHeight - 30;
   doc.setFontSize(8);
   doc.setTextColor(128, 128, 128);
   doc.text('Thank you for your business!', pageWidth / 2, yPosition, { align: 'center' });
 
-  const fileName = `Invoice_${invoiceData.invoiceNumber}_${new Date().toISOString().split('T')[0]}.pdf`;
+  const fileName = `Invoice_${invoiceData.invoiceNumber || 'New'}_${new Date().toISOString().split('T')[0]}.pdf`;
   doc.save(fileName);
 
   return doc;
 };
 
 const formatCurrency = (amount, currency) => {
-  const symbols = {
-    USD: '$',
-    EUR: '€',
-    GBP: '£',
-    INR: '₹'
-  };
-  return `${symbols[currency] || '$'}${parseFloat(amount).toFixed(2)}`;
+  const symbols = { USD: '$', EUR: '€', GBP: '£', INR: '₹' };
+  const value = parseFloat(amount || 0).toFixed(2);
+  return `${symbols[currency] || '$'}${value}`;
 };
